@@ -28,6 +28,7 @@ import (
 	"layeh.com/radius/rfc2866"
 )
 
+// StateMap holds pending RADIUS access challenges, keyed by state.
 var StateMap map[string]AccessStateContent
 
 const StateExpiredTime = time.Second * 120
