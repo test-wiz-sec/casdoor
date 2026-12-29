@@ -28,6 +28,7 @@ import (
 	"layeh.com/radius/rfc2866"
 )
 
+// StateMap holds pending RADIUS access challenges, keyed by state.
 var StateMap map[string]AccessStateContent
 
 const StateExpiredTime = time.Second * 120
@@ -65,7 +66,7 @@ func handleAccessRequest(w radius.ResponseWriter, r *radius.Request) {
 	password := rfc2865.UserPassword_GetString(r.Packet)
 	organization := rfc2865.Class_GetString(r.Packet)
 	state := rfc2865.State_GetString(r.Packet)
-	log.Printf("handleAccessRequest() username=%v, org=%v, password=%v", username, organization, password)
+	log.Printf("handleAccessRequest() username=%v, org=%v", username, organization)
 
 	if organization == "" {
 		organization = conf.GetConfigString("radiusDefaultOrganization")
