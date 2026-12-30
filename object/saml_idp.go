@@ -449,6 +449,20 @@ func GetSamlResponse(application *Application, user *User, samlRequest string, h
 	return res, authnRequest.AssertionConsumerServiceURL, method, err
 }
 
+// samlSecretUserFields are user fields that must never be sent to a service provider as SAML attributes.
+var samlSecretUserFields = map[string]bool{
+	"password":             true,
+	"passwordSalt":         true,
+	"passwordType":         true,
+	"accessKey":            true,
+	"accessSecret":         true,
+	"accessToken":          true,
+	"originalToken":        true,
+	"originalRefreshToken": true,
+	"totpSecret":           true,
+	"invitationCode":       true,
+}
+
 // NewSamlResponse11 return a saml1.1 response(not 2.0)
 func NewSamlResponse11(application *Application, user *User, requestID string, host string) (*etree.Element, error) {
 	samlResponse := &etree.Element{
@@ -528,7 +542,7 @@ func NewSamlResponse11(application *Application, user *User, requestID string, h
 	}
 
 	for k, v := range tmp {
-		if v != "" {
+		if v != "" && !samlSecretUserFields[k] {
 			attr := attributeStatement.CreateElement("saml:Attribute")
 			attr.CreateAttr("saml:AttributeName", k)
 			attr.CreateAttr("saml:AttributeNamespace", "http://www.ja-sig.org/products/cas/")
