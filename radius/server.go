@@ -106,7 +106,13 @@ func handleAccessRequest(w radius.ResponseWriter, r *radius.Request) {
 		user, err = object.GetUser(fmt.Sprintf("%s/%s", organization, username))
 	}
 
-	if err != nil {
+	if err != nil || user == nil {
+		w.Write(r.Response(radius.CodeAccessReject))
+		return
+	}
+
+	// A State attribute only continues an MFA challenge; a user without MFA has no challenge to continue.
+	if state != "" && !user.IsMfaEnabled() {
 		w.Write(r.Response(radius.CodeAccessReject))
 		return
 	}
