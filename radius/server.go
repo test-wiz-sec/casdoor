@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/casdoor/casdoor/conf"
@@ -30,6 +31,27 @@ import (
 
 // StateMap holds pending RADIUS access challenges, keyed by state.
 var StateMap map[string]AccessStateContent
+
+var stateMapMu sync.Mutex
+
+// takeState removes the challenge for state and returns it.
+func takeState(state string) (AccessStateContent, bool) {
+	stateMapMu.Lock()
+	defer stateMapMu.Unlock()
+	content, ok := StateMap[state]
+	delete(StateMap, state)
+	return content, ok
+}
+
+// putState stores a pending challenge.
+func putState(state string, content AccessStateContent) {
+	stateMapMu.Lock()
+	defer stateMapMu.Unlock()
+	if StateMap == nil {
+		StateMap = map[string]AccessStateContent{}
+	}
+	StateMap[state] = content
+}
 
 const StateExpiredTime = time.Second * 120
 
@@ -96,18 +118,13 @@ func handleAccessRequest(w radius.ResponseWriter, r *radius.Request) {
 			return
 		}
 
-		if StateMap == nil {
-			StateMap = map[string]AccessStateContent{}
-		}
-
 		if state != "" {
-			stateContent, ok := StateMap[state]
+			stateContent, ok := takeState(state)
 			if !ok {
 				w.Write(r.Response(radius.CodeAccessReject))
 				return
 			}
 
-			delete(StateMap, state)
 			if stateContent.ExpiredAt.Before(time.Now()) {
 				w.Write(r.Response(radius.CodeAccessReject))
 				return
@@ -124,9 +141,9 @@ func handleAccessRequest(w radius.ResponseWriter, r *radius.Request) {
 		}
 
 		responseState := util.GenerateId()
-		StateMap[responseState] = AccessStateContent{
+		putState(responseState, AccessStateContent{
 			time.Now().Add(StateExpiredTime),
-		}
+		})
 
 		err = rfc2865.State_Set(r.Packet, []byte(responseState))
 		if err != nil {
